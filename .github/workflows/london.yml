@@ -1,0 +1,55 @@
+name: London
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', '.github/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8 stable
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable
+          curl --retry 3 -fsSL "${url}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip /tmp/editor.zip -d /tmp
+          mv /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          curl --retry 3 -fsSL "${url}_export_templates.tpz" -o /tmp/export.zip
+          dest=$HOME/.local/share/godot/export_templates/4.8.stable
+          mkdir -p "$dest"
+          unzip -j /tmp/export.zip 'templates/web*' 'templates/windows*release*' -d "$dest"
+      - name: Smoke test and build
+        run: |
+          godot --headless --import
+          godot --headless --script res://tests.gd 2>&1 | tee /tmp/test.log
+          grep -q SMOKE_PASS /tmp/test.log
+          ! grep -E 'SCRIPT ERROR|ERROR:' /tmp/test.log || exit 1
+          mkdir -p /tmp/site /tmp/pc
+          godot --headless --export-release Web /tmp/site/index.html
+          test -s /tmp/site/index.wasm
+          godot --headless --export-release Windows /tmp/pc/BigSmoke.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BigSmoke-Windows
+          path: /tmp/pc
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+  publish:
+    needs: export
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deploy
