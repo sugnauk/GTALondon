@@ -41,10 +41,22 @@ func build(data):
 	add_child(ground)
 	solid(Vector3(0,-.5,0),Vector3(1100,1,1600))
 	for i in [-1,1]:
-		b(0,-.06,i*275,1100,.12,500,"898989")
+		b(0,-.12,i*275,1100,.16,500,"373e49")
 		for x in X: road(x,i*258,444,0)
 	b(0,-.1,0,1100,.13,50,"27617a")
 	for i in 480: b(randf_range(-490,490),-.023,randf_range(-25,25),randf_range(.5,7),.016,.2,"488392")
+	for xi in X.size()-1:
+		for zi in Z.size()-1:
+			if zi==3: continue
+			var w=X[xi+1]-X[xi]-12
+			var d=Z[zi+1]-Z[zi]-12
+			var x=X[xi]+6+w*.5
+			var z=Z[zi]+6+d*.5
+			b(x,-.049,z,w,.1,d,"898989")
+			for i in [-1,1]:
+				b(x,.021,z+i*(d*.5-.12),w,.05,.24,"b8b2a5")
+				b(x+i*(w*.5-.12),.021,z,.24,.05,d,"b8b2a5")
+			if (xi==1 and zi==0) or (xi==5 and zi==7): b(x,.005,z,w-7,.01,d-7,"49684a")
 	for x in BRIDGES:
 		road(x,0,72,0)
 		for i in [-1,1]:
@@ -54,6 +66,8 @@ func build(data):
 	for z in Z: road(0,z,976,PI/2)
 	road(-252.5,-395,230,-.74)
 	road(390,430,206,-1.064)
+	for x in range(-145,-18,13):
+		for j in range(3): b(x+j*3,.038,195,.1,.024,5,"eee8d4")
 	for i in 18:
 		var a=i*TAU/18
 		b(-330+sin(a)*8,.046,380+cos(a)*8,3,.02,6,"393e49",a)
@@ -80,7 +94,7 @@ func build(data):
 		b(p.x,4,p.y+side,13,.11,1.08,"ffe3ac")
 		solid(Vector3(p.x,2,p.y+side*3),Vector3(13,4,3))
 		sign3(self,id.to_upper()+"   •   "+("SE1" if p.y>0 else "EC2"),Vector3(p.x,3.48,p.y+side*.51),PI if side>0 else 0,.019)
-	flush(self,180)
+		flush(self,155)
 	landmarks()
 	rooms()
 	stream(Vector2(-40,279))
@@ -107,6 +121,7 @@ func block(node,a,size,mid):
 	var old=ground
 	ground=StaticBody3D.new()
 	node.add_child(ground)
+	var detail=[]
 	var zone=district(mid)
 	var park=mid==Vector2(-252.5,-395) or mid==Vector2(390,430)
 	for s in [-1,1]:
@@ -134,13 +149,15 @@ func block(node,a,size,mid):
 			if zone=="West London": c="dac9ad"
 			if floors>8: c="485e71"
 			var h=floors*3.3
-			var cz=front-s*depth/2
+			var cz=front-s*depth*0.5
 			b(x,h/2,cz,w-.12,h,depth,c)
 			solid(Vector3(x,h/2,cz),Vector3(w-.12,h,depth))
 			b(x,h,cz,w+.05,.45,depth+.3,"393949")
 			if floors<5:
 				for k in 4: b(x,h+k*.49,cz,w-.1,.55,depth-k*3,"474553")
 				for k in 3: b(x+w*.33+k*.49,h+2.4,cz,.43,2,.6,"9f5b44")
+			var coarse=batch
+			batch=detail
 			for f in floors:
 				var y=f*3.3+1.7
 				b(x,y+1.32,front,w,.23,.41,"d4be9c")
@@ -157,10 +174,13 @@ func block(node,a,size,mid):
 						for k in 4: b(x+i*w/2,y,cz+(k-1.5)*depth/4,.15,1.85,2,"36445a")
 			b(x,1.29,front,1.65,2.58,.55,"1e393a")
 			b(x+.46,1.23,front,.12,.14,.67,"ffa637")
+			batch=coarse
 	for i in (26 if park else 8):
 		var p=mid+Vector2(rng.randf_range(-1,1),rng.randf_range(-1,1))*(size*.5-Vector2(18,18))
 		if not park or abs(p.x-p.y+mid.y-mid.x)>18: tree(p.x,p.y)
-	flush(node,220)
+	flush(node,235)
+	batch=detail
+	flush(node,152 if OS.has_feature("web") else 215)
 	ground=old
 
 func tree(x,z):
@@ -172,6 +192,7 @@ func landmarks():
 	for z in Z:
 		for x in [-314,-157,-28,123,284,451]:
 			model("kiosk",self,Vector3(x,0,z+7))
+			model("postbox",self,Vector3(x-14,0,z-7))
 			solid(Vector3(x,1.25,z+7),Vector3(1,2.5,1))
 	for i in 60:
 		var a=TAU*i/60

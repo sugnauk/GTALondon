@@ -10,10 +10,13 @@ var room="Home"
 var s={"version":1,"coat":"e2683c","look":[0,0,0,0,0],"money":500,"thefts":0,"fuel_on":false,"skills":{}}
 func skill(id,dt):
 	s.skills[id]=minf(100,s.skills.get(id,0)+dt*.1)
+var ambient=preload("res://ambient.gd").new()
+var activities=preload("res://activities.gd").new()
 var st=preload("res://streets.gd").new()
 var law=preload("res://law.gd").new()
 var jobs=preload("res://missions.gd").new()
 var ui=preload("res://hud.gd").new()
+var progress=preload("res://progression.gd").new()
 var economy=preload("res://economy.gd").new()
 var waypoint=null
 var message=""
@@ -27,18 +30,25 @@ var testing=false
 var last_shop=-80.0
 var elbow=false
 func _ready():
-	s.merge({"rep":[0,0,0,0,0,0],"done":{},"items":{},"ammo":0,"clip":0,"armour":0,"sales":0,"escapes":0,"arrests":0,"fleet":{},"houses":[],"biz":{},"records":{},"messages":[],"location":[-40,279],"room":"Home","cashbox":0,"earned":0,"time":0.0,"stored":{},"sentence":0})
+	s.merge({"rep":[0,0,0,0,0,0],"done":{},"items":{},"ammo":0,"clip":0,"armour":0,"sales":0,"escapes":0,"arrests":0,"fleet":{},"houses":[],"biz":{},"records":{},"messages":[],"location":[-40,279],"room":"Home","cashbox":0,"earned":0,"time":0.0,"stored":{},"sentence":0,"cooldown":-80.0,"sold":[],"health":100.0})
 	if not testing: s.merge(saves.read(),true)
+	hp=s.health
+	last_shop=s.cooldown
 	clock=s.time
+	s.sold=s.sold.filter(func(row): return row[1]>clock)
 	stream_time=clock
 	auto=clock+15
 	room=s.room
-	for n in [city,sky,audio,p,st,law,jobs,ui,marker]: add_child(n)
+	for n in [city,sky,audio,p,st,law,jobs,ui,marker,activities,ambient]: add_child(n)
 	city.build(db)
+	if "shadow_mode" in s: sky.sun.shadow_enabled=s.shadow_mode
 	p.setup(self)
 	p.position=v3(Vector2(s.location[0],s.location[1]))
 	if room!="": p.position=city.indoor
 	st.setup(self)
+	activities.setup(self)
+	ambient.setup(self)
+	activities.decorate(room)
 	law.setup(self)
 	law.sentence=s.sentence
 	if law.sentence>0:
@@ -50,6 +60,7 @@ func _ready():
 	city.part(marker,"Pin",Vector3.UP*4,Vector3(.29,6,.29),"ffde91")
 	for i in 16: city.b(cos(TAU*i/16)*3,.11,sin(TAU*i/16)*3,.81,.14,.81,"ffc854")
 	city.flush(marker)
+	if room=="": city.stream(pos())
 	p.view(.1)
 	st.next_event=clock+50
 	say("Welcome home • E to leave   /   P for work" if room=="Home" else "Welcome back")
@@ -90,11 +101,14 @@ func sync_car(c):
 func save():
 	if testing: return
 	for c in st.cars: sync_car(c)
+	s.health=hp
+	s.cooldown=last_shop
 	s.time=clock
 	s.room=room
 	s.location=[p.position.x,p.position.z]
 	s.sentence=maxf(0,law.sentence)
 	if not saves.write(s): say("Save unavailable • check storage")
+	elif message=="Saving progress": say("Progress saved")
 func nearest():
 	var best=""
 	var dist=6.2
@@ -114,8 +128,10 @@ func use():
 		p.position.z+=-2.5 if int(db.sites[room].y)-9 in city.Z else 2.5
 		p.avatar.rotation.y=p.yaw
 		room=""
+		activities.decorate(room)
 		city.stream(pos())
 		return
+	if activities.ladder(): return
 	if jobs.interact(): return
 	if st.event!="" and pos().distance_to(st.event_at)<8:
 		if st.event=="Street sprint": jobs.start_race("Drag")
@@ -146,6 +162,7 @@ func use():
 	elif id in ["Brixton","Wharf","Quay","Salvage","Neon"]: ui.open("Contracts")
 	else:
 		room=id
+		activities.decorate(id)
 		p.position=city.indoor
 		p.yaw=0
 		say(id+" • P to plan or shop, E to leave")
@@ -192,13 +209,17 @@ func attack():
 		a.hp-=65 if aim else (45 if s.items.has("Club") else 26)
 		a.panic=4
 		a.wait=14
+		if a.hp<=0: activities.fall(a)
 		if a.role!="Rival": law.report(2 if aim else 1)
 		return
 	if aim: law.report(2)
 func _physics_process(dt):
 	if ui.page!="": return
 	clock+=dt
+	p.camera.far=55 if room!="" else 305
 	p.tick(dt)
+	activities.tick(dt)
+	ambient.tick(dt)
 	sky.tick(self,dt)
 	st.tick(dt)
 	law.tick(dt)
@@ -259,6 +280,12 @@ func _input(e):
 				else: say("Stand beside a stopped vehicle")
 		KEY_SPACE: p.jump=true
 		KEY_G: crime()
+		KEY_T:
+			if room=="" and not sentence_locked() and not jobs.busy():
+				p.leave()
+				p.position=v3(db.sites.Home)
+				p.yaw=-1.24
+				say("Returned home • Garage recovers your car")
 		KEY_X:
 			if law.level: law.arrest()
 		KEY_H: audio.beep(266,.34)

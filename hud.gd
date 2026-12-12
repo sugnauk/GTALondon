@@ -36,12 +36,12 @@ func populate():
 			for app in apps: add(app,"open",app)
 		"Contracts":
 			if g.jobs.busy(): add("Cancel • "+g.jobs.prompt(),"cancel")
-			for j in db.jobs: add(j[0]+"   "+("Rep "+str(j[4])+" needed" if s.rep[j[1]]<j[4] else "£"+str(j[3])),"brief",j)
+			for j in db.jobs+g.progress.offers(g): add(j[0]+"   "+("Rep "+str(j[4])+" needed" if s.rep[j[1]]<j[4] else "£"+str(j[3])),"brief",j)
 		"Brief":
 			var j=selection
 			add(j[0])
 			add(db.factions[j[1]][1]+"  /  "+db.factions[j[1]][0])
-			add(" → ".join(j[2]))
+			add(" > ".join(j[2]))
 			add(j[6]+"   •   "+str(j[8])+"s   •   Heat "+str(j[5]))
 			add("Vehicle   "+(db.cars[j[7]][0]+" provided" if j[7]>=0 else "Any or on foot"))
 			add("Reputation   %d / %d"%[s.rep[j[1]],j[4]])
@@ -54,6 +54,7 @@ func populate():
 			for i in db.factions.size():
 				var f=db.factions[i]
 				add(f[1]+"   /   "+f[0]+"    "+str(int(s.rep[i])),"pin",db.sites[f[2]])
+				if page=="Reputation": add(g.progress.rank(s.rep[i])+"   /   "+f[2]+"   /   "+db.cars[f[4]][0])
 			add("View contract board","open","Contracts")
 		"Messages":
 			for t in s.messages: add(t)
@@ -87,7 +88,7 @@ func populate():
 			for j in db.jobs:
 				if j[6]=="Acquire": add(j[0],"brief",j)
 		"Racing":
-			add("Owned car required • 13s per gate")
+			add("Use your own car • beat the clock")
 			for id in db.races: add(id,"race",id)
 			add("Local times","open","Records")
 		"Records":
@@ -131,6 +132,7 @@ func populate():
 			add("C crouch / B block / Q attack / V dodge")
 			add("R reload or radio / H horn / L lights")
 			add("X surrender / U workshop / M map")
+			add("T return home between jobs")
 		"Developer":
 			for i in 6: add("Wanted "+str(i),"wanted",i)
 			add("Spawn civilian","npc")
@@ -204,7 +206,9 @@ func run():
 				else: s.look[i]=(int(s.look[i])+1)%(2 if i>=3 else 3)
 				g.p.redress()
 		"fuel": s.fuel_on=not s.fuel_on
-		"shadow": g.sky.sun.shadow_enabled=not g.sky.sun.shadow_enabled
+		"shadow":
+			g.sky.sun.shadow_enabled=not g.sky.sun.shadow_enabled
+			s.shadow_mode=g.sky.sun.shadow_enabled
 		"wanted": g.law.alert(id)
 		"npc": g.st.foot(g.pos()+Vector2(2,0))
 		"sky": g.sky.weather=(g.sky.weather+1)%4
@@ -307,7 +311,11 @@ func _draw():
 	txt(1028,84,g.economy.stage()+"   /   "+g.sky.names[g.sky.weather],15,muted)
 	if g.law.level:
 		box(895,114,359,64,ink)
-		txt(913,139,"WANTED    "+("★ ".repeat(g.law.level)),20,red)
+		txt(913,139,"WANTED    "+str(g.law.level)+"  /  5",20,red)
+		for i in 5:
+			var star=PackedVector2Array()
+			for j in 10: star.append(Vector2(1090+i*26,132)+Vector2.UP.rotated(j*PI/5)*(10 if j%2==0 else 4.6))
+			draw_colored_polygon(star,gold if i<g.law.level else muted)
 		txt(913,164,("Search   %.1fs"%(6+2*g.law.level-g.law.search)) if g.law.search>0 else "In sight   /   X  Surrender",16)
 		box(895,175,359*g.law.caught/2.6,3,red)
 	if g.room=="": radar(false)
@@ -339,6 +347,8 @@ func _draw():
 		if not p.camera.is_position_behind(q):
 			var point=p.camera.unproject_position(q)
 			draw_circle(point,8,gold)
+	if g.jobs.busy() and not g.jobs.active.is_empty() and g.jobs.active.items>0:
+		txt(349,101,"Cargo  ×%d"%g.jobs.active.items,16,gold)
 	if g.timeout>g.clock:
 		box(354,581,572,42,ink)
 		txt(373,608,g.message,17,gold,540)
@@ -364,5 +374,5 @@ func _draw():
 		var y=100+(i-offset)*46
 		if i==cursor: box(818,y,423,44,mint)
 		txt(834,y+29,rows[i][0],17,ink if i==cursor else white,393)
-	txt(824,642,"↑ ↓  Browse    Enter  Select    ←  Back    P  Close",15,muted)
+	txt(824,642,"Up / Down    Enter  Select    Left  Back    P  Close",15,muted)
 	txt(824,675,"B S    /    L O N D O N                         "+g.sky.names[g.sky.weather],15,mint)

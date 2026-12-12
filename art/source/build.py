@@ -102,4 +102,53 @@ for j in range(18):
     box(0,37+j*.64,0,size,.66,size,'385855' if j%4 else gold)
 box(0,49,0,.22,5,.22,gold)
 emit('clock',9)
+# Modular body in white paint space. Body tint comes from the dealership.
+for index,(name,cabin,shift,height) in enumerate([
+        ('hatch',.72,.19,1.54),('coupe',.54,.15,1.31),
+        ('cab',.71,.18,1.79),('saloon',.59,.09,1.48)]):
+    white='ffffff'
+    box(0,.47,0,1.93,.29,1.91, 'b4b6bd')
+    box(0,.68,0,2,.39,2,white)
+    box(0,.89,0,1.95,.14,1.96,white)
+    box(0,.971,-.75,1.71,.054,.39,'eaeaea')
+    for k in range(4):
+        box(0,height-.055+k*.035,shift,1.79-.075*k,.05,2*cabin-.18-k*.04,white)
+    for s in [-1,1]:
+        box(s*.956,.89,.07,.116,.07,1.74,'ececec')
+        box(s*.991,.48,0,.061,.08,.76,'787880')
+        for end in [-1,1]:
+            for j in range(4):
+                box(s*(.927-.016*j),1+(height-1)*(j+.5)/4,
+                    shift+end*(cabin-j*.042-.024),.095,(height-1)/4+.015,.075,white)
+            box(s*.92,(height+.95)/2,shift,.083,height-.95,.077,'ededed')
+            box(s*.98,.755,end*.3,.068,.049,.127,'989898')
+            box(s*.946,.75,end*.648,.18,.22,.44,white)
+            for edge in [-1,1]:
+                box(s*.95,.63,end*.648+edge*.211,.17,.17,.09,white)
+        if name=='coupe':
+            box(s*.75,1.04,.81,.057,.22,.07,'9c9c9c')
+            box(s*.83,.49,-.947,.35,.13,.14,'4f4f4f')
+        if name=='cab': box(s*.74,height+.1,.12,.07,.129,1.1,'939393')
+    if name=='coupe': box(0,1.15,.81,1.84,.06,.19,white)
+    emit(name,-16-index*3)
+# Hooded puffer torso with quilted ribs, storm flap and pockets.
+for j in range(5):
+    box(0,.91+j*.092,0,.49,.089,.338,'ffffff' if j%2 else 'f4f4f4')
+box(0,1.34,.097,.51,.128,.32,'dddddd')
+box(0,1.29,.189,.39,.143,.162,'ededed')
+box(0,1.084,-.176,.026,.46,.024,'54545b')
+for i in [-1,1]:
+    box(i*.143,.981,-.177,.124,.117,.034,'dfdfdf')
+    box(i*.141,1.221,-.174,.018,.155,.028,'b7b7b7')
+emit('puffer',-28)
+# Red post box, wide crown, enamel panel, collection slot.
+for j in range(4):
+    box(0,.2+j*.3,0,.63,.31,.63,red if j else ink)
+box(0,1.26,0,.79,.15,.79,deep)
+box(0,1.36,0,.69,.071,.69,red)
+box(0,.99,.32,.44,.11,.07,ink)
+box(0,1.08,.35,.51,.06,.13,deep)
+box(0,.76,.32,.235,.27,.03,ivory)
+for j in range(3): box(0,.707+j*.056,.341,.166,.015,.012,blue)
+emit('postbox',-31)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'London.blend'),compress=True)

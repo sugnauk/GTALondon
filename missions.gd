@@ -1,5 +1,7 @@
 extends Node
 var g
+var pace=preload("res://racing.gd").new()
+func _ready(): add_child(pace)
 var active={}
 var race=""
 var route=[]
@@ -35,7 +37,7 @@ func target():
 	if route[0]=="Target": return g.flat(loan.node.position)
 	return g.db.sites[route[0]]
 func prompt():
-	if race!="": return race+"  •  "+("Start here" if not started else "%.1f s   •   %d gates left"%[elapsed,route.size()])+("   Drift %d / 30"%score if race=="Drift" else "")
+	if race!="": return race+"  •  "+("Start here" if not started else "%.1f / %ds   •   %d gates"%[elapsed,pace.limit,route.size()])+("   Drift %d / 30"%score if race=="Drift" else "")
 	if active.is_empty(): return ""
 	var car="  /  "+g.db.cars[active.car][0] if active.car>=0 else ""
 	return "%s   •   %s%s   •   %ds"%[active.title,route[0],car,active.limit-elapsed]
@@ -69,10 +71,18 @@ func interact():
 	else:
 		active.items+=1
 		if active.mode=="Stock": exclusive=route.back()
+		if active.mode=="Passengers" and g.p.car and not g.p.car.node.has_node("Passenger"):
+			var person=g.city.person("3d6051")
+			person.name="Passenger"
+			g.p.car.node.add_child(person)
+			person.position=Vector3(-.43,.25,.23)
+			person.scale=Vector3(.78,.78,.78)
 		if active.heat and (active.items==1 or active.mode=="Heist"):
 			g.law.report(active.heat,true)
-		if active.mode in ["Protect","Fight","Retrieve"] and not rival:
-			rival=g.st.foot(target()+Vector2(5,0),"bd304a","Rival")
+		if (active.mode in ["Protect","Fight","Retrieve"] or (active.heat>=3 and randf()<.34)) and not rival:
+			var foe=g.db.factions[g.progress.ENEMIES[active.f]]
+			rival=g.st.foot(target()+Vector2(5,0),foe[3],"Rival")
+			g.city.sign3(rival.node,foe[0],Vector3.UP*2.3,0,.007).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		if active.mode in ["Heist","Investigate","Repair","Recovery","Protect"]: hold=4
 		g.say(active.mode+" • next stop "+route.front())
 	return true
@@ -84,6 +94,7 @@ func start_race(id):
 	race=id
 	car_id=g.p.car.id
 	route=g.db.races[id].duplicate(true)
+	pace.configure(g,id,route)
 	g.ui.close()
 func tick(dt):
 	if not busy() or g.room!="": return
@@ -94,6 +105,11 @@ func tick(dt):
 			return
 		if started:
 			elapsed+=dt
+			pace.tick(dt)
+			if elapsed>pace.limit:
+				g.say("Time expired")
+				cancel()
+				return
 			if g.p.drift>4: score+=dt*g.p.drift
 		if distance<12:
 			if not started and race=="Street • illegal": g.law.report(2,true)
@@ -101,8 +117,8 @@ func tick(dt):
 			route.pop_front()
 			g.audio.beep(700)
 			if route.is_empty():
-				var limit=g.db.races[race].size()*13
-				if elapsed>limit or (race=="Drift" and score<30):
+				var limit=pace.limit
+				if (pace.ghost and pace.path.is_empty()) or elapsed>limit or (race=="Drift" and score<30):
 					g.say("Missed race target")
 					cancel()
 					return
@@ -110,7 +126,7 @@ func tick(dt):
 				g.s.records[key]=minf(g.s.records.get(key,9999),elapsed)
 				g.s.rep[2]+=1
 				g.p.car.mods.Plate="ACE "+str(g.s.rep[2])
-				finish(3200+limit*60,race)
+				finish(int(3200+limit*60),race)
 		return
 	elapsed+=dt
 	if hold>0 and distance<13: hold=maxf(0,hold-dt)
@@ -123,6 +139,8 @@ func finish(cash,title):
 	cancel()
 	g.save()
 func cancel():
+	pace.reset()
+	if g.p.car and g.p.car.node.has_node("Passenger"): g.p.car.node.get_node("Passenger").queue_free()
 	if loan and is_instance_valid(loan.node) and loan in g.st.cars: g.st.remove(loan)
 	if rival:
 		g.st.people.erase(rival)

@@ -104,6 +104,9 @@ func tick(dt):
 	look_time-=dt
 	hit=maxf(0,hit-dt)
 	dodge=maxf(0,dodge-dt)
+	if g.activities.move(dt):
+		view(dt)
+		return
 	if car: drive(dt,x,-z)
 	else: walk(dt,x,z)
 	jump=false
@@ -123,11 +126,15 @@ func walk(dt,x,z):
 	velocity.x=dir.x*pace
 	velocity.z=dir.z*pace
 	velocity.y-=20*dt
-	if is_on_floor() and jump: velocity.y=7.2
+	if is_on_floor() and jump:
+		velocity.y=7.2
+		g.activities.vault(dir)
 	move_and_slide()
-	swimming=abs(position.z)<25 and abs(position.x)>6 and abs(abs(position.x)-330)>6 and abs(position.x-300)>6
+	swimming=abs(position.z)<25 and abs(position.x)>6 and abs(position.x+330)>6 and abs(position.x-300)>6
 	avatar.position.y=-.95 if swimming else 0.0
 	avatar.scale.y=.62 if crouch else 1.0
+	shape.shape.size.y=1.05 if crouch else 1.67
+	shape.position.y=shape.shape.size.y*.5+.01
 	avatar.rotation.x=-.7 if swimming or dodge>0 else 0.0
 	if dir.length()>.1:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(-dir.x,-dir.z),dt*14)

@@ -29,6 +29,8 @@ func run():
 	g.use()
 	var after=g.s.money
 	check(after>500 and not g.p.car and c not in g.st.cars,"resale removes car")
+	g.st.sell(c)
+	check(g.s.money==after,"no duplicate resale")
 	g.jobs.accept(g.db.jobs[0])
 	g.p.position=g.v3(g.jobs.target())
 	g.use()
@@ -73,10 +75,49 @@ func run():
 	g.economy.tick(121)
 	check(g.s.biz.Salvage.revenue>0 and g.s.biz.Salvage.stock==4,"stock and revenue")
 	for i in 6: g.s.rep[i]=10
-	for j in g.db.jobs:
+	for j in g.db.jobs+g.progress.offers(g):
 		g.jobs.accept(j)
-		check(g.jobs.target()!=null,j[0])
+		var payout=g.s.money
+		if g.jobs.loan:
+			g.p.enter(g.jobs.loan)
+		for k in 8:
+			if not g.jobs.busy(): break
+			g.law.clear()
+			g.p.position=g.v3(g.jobs.target())
+			if g.jobs.rival:
+				g.jobs.rival.hp=0
+			g.jobs.tick(5)
+			g.use()
+		check(not g.jobs.busy() and g.s.money>payout,j[0])
 		g.jobs.cancel()
+		g.p.leave()
+	g.law.clear()
+	g.p.position=g.v3(g.activities.ladders[0])
+	g.use()
+	for i in 80: g.activities.move(.016)
+	check(g.p.position.y>=3.2,"ladder traversal")
+	g.p.position=g.v3(g.db.sites.Market)
+	g.crime()
+	check(g.law.level==2,"opportunistic robbery")
+	g.law.clear()
+	g.p.position=g.v3(g.db.sites.Home)
+	g.use()
+	check(g.room=="Home","re-enter the flat")
+	g.use()
+	g.st.tick(.016)
+	g.activities.fall(g.st.people[0])
+	for k in g.db.races:
+		var id=6 if k=="Bike cup" else (3 if k=="Sport championship" else 0)
+		if not str(id) in g.s.fleet: g.economy.buy(id)
+		else: g.economy.call_car(str(id))
+		g.jobs.start_race(k)
+		for q in g.db.races[k]:
+			g.p.position=g.v3(Vector2(q[0],q[1]))
+			g.p.drift=6
+			g.jobs.tick(2)
+		check(g.s.records.has(k+" / "+g.db.cars[id][1]),k)
+		g.p.leave()
+		g.law.clear()
 	for id in g.ui.apps:
 		if id!="Save":
 			g.ui.open(id)
@@ -89,6 +130,16 @@ func run():
 	bad.close()
 	var recovered=g.saves.read()
 	check(recovered.get("fleet",{}).get("0",{}).get("mods",{}).has("Engine"),"recover from corrupted primary")
+	var second=load("res://London.tscn").instantiate()
+	second.testing=true
+	second.s.merge(recovered,true)
+	root.add_child(second)
+	await physics_frame
+	second.set_physics_process(false)
+	if second.room!="": second.use()
+	second.economy.call_car("0")
+	check(second.p.car!=null and second.p.car.mods.has("Engine") and second.law.level==0,"new session restores car without pursuit")
+	second.queue_free()
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(g.saves.path+suffix))
 	if failures==0: print("SMOKE_PASS")
 	g.queue_free()

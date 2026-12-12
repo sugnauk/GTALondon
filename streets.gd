@@ -23,10 +23,10 @@ func remove(c):
 	cars.erase(c)
 func near_car():
 	var best=null
-	var dist=4.6
+	var dist=5.4
 	for c in cars:
 		var d=c.node.position.distance_to(g.p.position)
-		if d<dist and c.speed<6:
+		if d<dist and c.speed<6 and c.status!="event":
 			best=c
 			dist=d
 	return best
@@ -37,11 +37,12 @@ func resale(c):
 	return int((930+sqrt(price)*5)*(.3+.007*c.hp)*bonus*(1+.035*g.s.rep[2]+.001*g.s.skills.get("Negotiation",0)))
 func sell(c):
 	var stolen=c.status=="stolen"
-	if not stolen and c.status!="owned": return
+	if c not in cars or (not stolen and c.status!="owned"): return
 	var cash=resale(c) if stolen else int(g.db.cars[c.id][2]*.006*c.hp)
 	if stolen:
 		g.s.rep[2]+=1
 		g.s.sales+=1
+		if "spot" in c: g.s.sold.append([c.spot,g.clock+180])
 		g.skill("Negotiation",35)
 	else: g.s.fleet.erase(str(c.id))
 	remove(c)
@@ -58,17 +59,19 @@ func foot(pos,colour="",role="Local"):
 	return person
 func setup(game):
 	g=game
-	spawn(0,Vector2(-36,274))
+	park(0,Vector2(-36,274))
 	for i in 20:
-		spawn(i,Vector2(-141+i*13,154))
+		park(i,Vector2(-141+i*13,154))
 	for z in g.city.Z:
 		for x in [-411,-231,-77,98,213,352]:
-			if z!=150: spawn(randi()%16,Vector2(x,z-4),"street",{},PI/2)
+			if z!=150: park(randi()%16,Vector2(x,z-4),PI/2)
 	for f in g.db.factions:
 		var actor=foot(g.db.sites[f[2]]+Vector2(2,0),f[3],f[1])
 		g.city.sign3(actor.node,f[1],Vector3.UP*2.2,0,.008).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	for i in 7: foot(Vector2(-12+i*4,724),"db8147","Inmate")
-	for i in 32: foot(Vector2(-80+i*4,277))
+	for i in 32:
+		var a=foot(Vector2(-155+i*9,263 if i%2 else 277))
+		a.dir=[-1,1].pick_random()
 	for i in 18:
 		var c=spawn([10,9,11,0,2,7,13,1,5][i%9],Vector2.ZERO)
 		route(c,i)
@@ -111,8 +114,9 @@ func tick(dt):
 			for other in cars:
 				if other==c or not other.node.visible: continue
 				if other.node.position.distance_to(n.position+g.v3(dir)*4)<2.9: stop=true
+			if g.st.event in ["Closure","Collision"] and q.distance_to(event_at)<8 and (event_at-q).dot(dir)>0: stop=true
 			if g.law.level>1 and dist<18 and c.id!=11: stop=true
-			c.speed=move_toward(c.speed,0 if stop else (12 if c.id==11 else 8),dt*12)
+			c.speed=move_toward(c.speed,0 if stop else (17 if c.status=="event" else (12 if c.id==11 else 8)),dt*12)
 			n.get_node("Stop").visible=stop
 			n.position=g.v3(q.move_toward(end,dt*c.speed))
 			n.rotation.y=lerp_angle(n.rotation.y,atan2(-dir.x,-dir.y),minf(1,dt*7))
@@ -134,7 +138,7 @@ func tick(dt):
 		n.visible=dist<95
 		if not n.visible: continue
 		if a.hp<=0:
-			n.rotation.z=1.47
+			n.visible=false
 			a.wait-=dt
 			if a.wait<0:
 				a.hp=100
@@ -159,8 +163,9 @@ func tick(dt):
 	if g.clock>next_event and g.room=="":
 		next_event=g.clock+randf_range(65,104)
 		expire=g.clock+48
-		event=["Lost cargo","Match crowd","Rare motor","Street sprint","Broken down","Flood","Dispute"].pick_random()
+		event=["Lost cargo","Match crowd","Rare motor","Street sprint","Broken down","Flood","Dispute","Closure","Collision","Chase"].pick_random()
 		event_at=Vector2(clampf(p.x+44,-459,459),g.city.Z[g.closest(g.city.Z,p.y)]+4)
+		g.ambient.event(event,event_at)
 		if event=="Rare motor": spawn(17,event_at)
 		if event=="Broken down": spawn(7,event_at).hp=15
 		if event=="Flood": g.sky.weather=3
@@ -170,3 +175,10 @@ func tick(dt):
 			for id in g.s.biz: g.s.biz[id].stock=0
 		g.say(event+" nearby • see map")
 	if g.clock>expire: event=""
+
+func park(id,point,yaw=-PI/2):
+	var key="%d/%d"%[point.x,point.y]
+	for item in g.s.sold:
+		if item[0]==key and item[1]>g.clock: return
+	var c=spawn(id,point,"street",{},yaw)
+	c.spot=key

@@ -65,9 +65,9 @@ func person(coat,look=[0,0,0,0,0]):
 	b(0,1.49,0,.35,.4,.34,skin)
 	b(0,1.67,.01,.39,.13+look[1]*.03,.39,hair)
 	b(0,1.54,.15,.38,.22,.1,hair)
-	b(0,1.11,0,.47,.58,.31,coat)
+	b(0,1.11,0,.46,.52,.29,coat)
 	b(0,1.31,.13,.52,.2,.31,coat)
-	b(0,1.17,.17,.39,.26,.09,Color(coat).darkened(.22))
+
 	b(0,.84,0,.45,.15,.3,"232536")
 	b(0,1.08,-.16,.025,.45,.018,"ced5cb")
 	for i in [-1,1]:
@@ -88,6 +88,8 @@ func person(coat,look=[0,0,0,0,0]):
 		b(0,-.235,0,.17,.5,.23,coat)
 		b(0,-.54,0,.15,.16,.19,skin)
 		flush(arm)
+	model("puffer",n,Vector3.ZERO,coat)
+	shadow(n,.64,.5)
 	return n
 
 func animate(n,t,amount,hit=0.0):
@@ -112,13 +114,22 @@ func vehicle(info,mods={}):
 		b(0,.89,.17,.49,.1,.75,"282131")
 	else:
 		b(0,.41,0,w*1.98,.37,d*1.97,"222534")
-		b(0,.68,0,w*2,.54,d*2,c)
-		b(0,.94,0,w*1.93,.13,d*1.93,c)
+		if tall:
+			b(0,.68,0,w*2,.54,d*2,c)
+			b(0,.94,0,w*1.93,.13,d*1.93,c)
+		else:
+			var shell="saloon"
+			if kind in ["Taxi","SUV"]: shell="cab"
+			if kind in ["Sport","Super"]: shell="coupe"
+			if kind=="Hatch": shell="hatch"
+			var shell_node=model(shell,n,Vector3.ZERO,c)
+			shell_node.scale=Vector3(w,1,d)
+			h={"cab":1.79,"coupe":1.31,"saloon":1.48,"hatch":1.54}[shell]
 		model("grille",n,Vector3(0,0,-d))
-		var cabin=d*(.96 if tall else .59)
-		var offset=0 if tall else .23
+		var cabin=d*(.96 if tall else (.67 if kind in ["Hatch","Taxi","SUV"] else .535))
+		var offset=0 if tall else (.32 if kind in ["Hatch","Taxi","SUV"] else .2)
 		b(0,(h+.95)/2,offset,w*1.83,h-.95,cabin*2,glass)
-		b(0,h,offset,w*1.88,.13,cabin*2,c)
+		if tall: b(0,h,offset,w*1.88,.13,cabin*2,c)
 		b(0,.67,-d,.84,.27,.04,"232637")
 		if kind=="Bus":
 			model("deck",n,Vector3(0,0,d))
@@ -127,7 +138,7 @@ func vehicle(info,mods={}):
 			sign3(n,"12   BANK",Vector3(0,3.51,-d-.05),PI,.004)
 		elif tall: b(0,1.56,.64,2,1.72,d*1.48,c)
 		for i in [-1,1]:
-			for j in range(7 if tall else 3):
+			for j in range(7 if tall else 0):
 				b(i*w*.91,(h+.96)/2,offset-cabin+2*cabin*j/(6 if tall else 2),.11,h-.94,.105,c)
 			b(i*(w+.08),1.03,-.7,.23,.12,.18,c)
 			for j in [-1,1]:
@@ -153,6 +164,7 @@ func vehicle(info,mods={}):
 		b(i*w*.75,.79,d,.33,.18,.05,"ab2631")
 		part(n,"Blink"+str(i),Vector3(i*w*.92,.82,d+.03),Vector3(.14,.12,.04),"ffde91").hide()
 	flush(n)
+	shadow(n,w*2.12,d*1.96)
 	part(n,"Stop",Vector3(0,.93,d+.02),Vector3(w,.065,.05),"ff353d").hide()
 	part(n,"Dent",Vector3(.15,.97,-d*.87),Vector3(w,.17,.42),"3e383d").hide()
 	if kind=="Police":
@@ -160,16 +172,35 @@ func vehicle(info,mods={}):
 	return n
 
 var models={
+	"cab":preload("res://art/models/cab.glb"),
+	"coupe":preload("res://art/models/coupe.glb"),
+	"hatch":preload("res://art/models/hatch.glb"),
+	"saloon":preload("res://art/models/saloon.glb"),
+	"postbox":preload("res://art/models/postbox.glb"),
+	"puffer":preload("res://art/models/puffer.glb"),
+
 	"clock":preload("res://art/models/clock.glb"),
 	"kiosk":preload("res://art/models/kiosk.glb"),
 	"grille":preload("res://art/models/grille.glb"),
 	"deck":preload("res://art/models/deck.glb"),
 	"satchel":preload("res://art/models/satchel.glb")}
-func model(id,parent,pos):
+func model(id,parent,pos,tint=""):
 	var n=models[id].instantiate()
 	parent.add_child(n)
 	n.position=pos
 	for m in n.find_children("*","MeshInstance3D",true,false):
 		m.material_override=cube.material
+		if tint!="":
+			if not parts.has("paint"+tint):
+				var paint=cube.material.duplicate()
+				paint.albedo_color=Color(tint)
+				parts["paint"+tint]=paint
+			m.material_override=parts["paint"+tint]
 		m.visibility_range_end=310 if id=="clock" else 85
 	return n
+
+func shadow(parent,w,d):
+	var m=part(parent,"Shadow",Vector3(0,.075,0),Vector3(w,.01,d),"17172178")
+	m.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
