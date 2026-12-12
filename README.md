@@ -4,6 +4,18 @@
 
 A single-player, third-person London sandbox for Godot **4.8 stable**. This is a playable prototype. The original design describes a much larger commercial game.
 
+## Street-level detail
+
+Open **P → Dealers** to inspect the vehicles or **P → Wardrobe** to try the next appearance option. Use **A / D** to turn a model and **W / S** to zoom. Browsing is free. Enter confirms the highlighted purchase. Workshop shows the current vehicle with fitted upgrades.
+
+| South London | Starter flat |
+|---|---|
+| ![Driving past Ashdown Court](docs/screens/drive.jpg) | ![Ashdown Court interior](docs/screens/home.jpg) |
+| **Dealer preview** | **Wardrobe preview** |
+| ![Falcon bodywork](docs/screens/coupe.jpg) | ![Character preview](docs/screens/wardrobe.jpg) |
+
+These screenshots come directly from the WebGL build.
+
 ## First ten minutes
 
 1. Press **E** in the bedsit. **F** takes the parked Midge a few steps ahead. Move towards it if the prompt changes. Use **WASD** and **Space** for the handbrake. The first street runs east towards Salvage.
@@ -53,6 +65,10 @@ Open http://localhost:8000. The single-threaded Compatibility export uses WebGL 
 
 ## Art and systems
 
-[London.blend](art/source/London.blend) is the editable Blender scene. The GLBs in art/models are checked in, so neither players nor CI need Blender. To regenerate from the procedural source, run `blender -b -t 4 -P art/source/build.py` with Blender 4.3.2. That rebuild overwrites the scene and GLBs. Keep hand edits in a separate copy. The shell meshes use vertex colours and accept dealership paint. Godot assembles them with animated components and generates the remaining city kit with instanced boxes.
+[Streets.blend](art/source/Streets.blend) contains the editable street-level models. In Blender use Solid shading with colour set to **Attribute**. The white areas are dyeable. Godot applies paint, skin tone, hair colour and trim at runtime. [London.blend](art/source/London.blend) holds the original props including the clock, phone kiosk and satchel.
+
+The GLBs in art/detail and art/models are checked in. Neither players nor CI need Blender. Rebuild the detailed set with Blender 4.3.2 from the repository root using `blender -b -t 4 -P art/source/detail.py`. This overwrites Streets.blend and its 30 GLBs. Keep hand edits in a separate copy. The original prop generator is art/source/build.py.
+
+The detail kit uses metres. Local +Z faces the street for architecture, and −Z is forward for vehicles and people in Godot. The first UV component selects a channel in art/detail/palette.gdshader. Preserve UVs and the Color vertex attribute during export. Frontages and figures use simplified geometry at distance. Godot supplies the animation pivots, building volumes, upper-storey infill, traffic and interactions. Vehicle classes share body meshes across some catalogue entries.
 
 The London Resource holds vehicle, faction, job, race, property, equipment and business data. Game coordinates the player, city streaming, ambient simulation, activities, streets, law, missions, racing, progression, economy, atmosphere, audio, HUD and saves. The headless suite drives the opening route with live traffic and police, then uses controlled checkpoint positions and encounters for later missions. It does not simulate a complete human playthrough or benchmark performance.
