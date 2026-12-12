@@ -85,15 +85,21 @@ func build(data):
 		var p=db.sites[id]
 		var side=1 if int(p.y)-9 in Z else -1
 		var c=["ac3842","186256","314874","843950","ac632a"][abs(hash(id))%5]
-		b(p.x,2,p.y+side*3,13,4,3,c)
-		b(p.x,1.56,p.y+side*1.46,12,2.8,.15,"253c50")
-		for j in range(-5,6):
-			b(p.x+j,1.5,p.y+side*1.34,.09,3,.15,c)
-			b(p.x+j,2.81,p.y+side*1.33,.85,.1,.16,"ffd997")
-		b(p.x,3.5,p.y+side,12.8,1,.9,c)
-		b(p.x,4,p.y+side,13,.11,1.08,"ffe3ac")
+		var angle=PI if side>0 else 0.0
+		var frontage="arcade"
+		if id=="Home" or id in db.property:
+			frontage="mansion"
+			c="b47655" if p.y>0 else "c9b795"
+		if id in ["Motors","Garage","Salvage","Freight","Quay","Lockup","Depot","Arches"]:
+			frontage="shutter"
+			c="467179" if id!="Salvage" else "a34d36"
+		var fascia=piece(frontage,self,finish(c),Vector3(p.x,0,p.y+1.46*side),147)
+		fascia.rotation.y=angle
+		b(p.x,2,p.y+side*3.16,12.87,4,3,c)
 		solid(Vector3(p.x,2,p.y+side*3),Vector3(13,4,3))
-		sign3(self,id.to_upper()+"   •   "+("SE1" if p.y>0 else "EC2"),Vector3(p.x,3.48,p.y+side*.51),PI if side>0 else 0,.019)
+		var title=id.to_upper()+"   •   "+("SE1" if p.y>0 else "EC2")
+		if frontage=="mansion": title="ASHDOWN COURT" if id=="Home" else id.to_upper()
+		sign3(self,title,Vector3(p.x,3.416 if frontage=="mansion" else 3.48,p.y+side*.91),angle,.0085 if frontage=="mansion" else .016)
 		flush(self,155)
 	landmarks()
 	rooms()
@@ -156,24 +162,59 @@ func block(node,a,size,mid):
 			if floors<5:
 				for k in 4: b(x,h+k*.49,cz,w-.1,.55,depth-k*3,"474553")
 				for k in 3: b(x+w*.33+k*.49,h+2.4,cz,.43,2,.6,"9f5b44")
+			var style="terrace"
+			if zone=="West London" or zone=="Central London": style="stucco"
+			elif zone=="Docklands": style="works"
+			elif zone=="Canary Wharf": style="wharf"
+			elif zone=="East London": style=["works","estate","terrace"][j%3]
+			elif floors==4 and j%2==0: style="estate"
+			if style=="works": c="934e3c"
+			if style=="estate": c="bfaa92"
+			var material=finish(c)
+			var reach=74 if OS.has_feature("web") else 97
+			var repeats=1 if style!="wharf" else mini(3,floors/2)
+			for level in repeats:
+				for side in [-1,1]:
+					var facade=piece(style,node,material,Vector3(x+side*w*.25,level*6.6,front+s*.04),reach)
+					facade.rotation.y=0 if s>0 else PI
+					facade.scale.x=(w-.07)/16.0
+			# Each close bay is replaced by a paired, low-poly row at distance.
 			var coarse=batch
+			batch=[]
+			for f in repeats*2:
+				for k in 6:
+					var xx=x+(k-2.5)*w/6
+					b(xx,f*3.3+1.68,front,1.59,1.94,.14,"41526a" if (f+k+j)%5 else "dfad77")
+				b(x,f*3.3+3.17,front,w,.17,.23,"cfbda7")
+			flush(node,193)
+			node.get_child(-1).visibility_range_begin=reach
 			batch=detail
 			for f in floors:
 				var y=f*3.3+1.7
-				b(x,y+1.32,front,w,.23,.41,"d4be9c")
-				for k in 5:
-					var xx=x+(k-2)*w/5
-					var colour="ffcd88" if rng.randf()<.23 else "304155"
-					b(xx,y,front,2.04,2,.26,"dfcfb4")
-					b(xx,y,front,1.8,1.75,.3,colour)
-					b(xx,y,front,.09,1.8,.34,"c7bfae")
-					b(xx,y+.3,front,1.81,.08,.34,"c7bfae")
-					b(xx,y-1,front,2.26,.14,.48,"ede0c7")
+				if f>=repeats*2:
+					b(x,y+1.32,front,w,.21,.48,"8095a3" if style=="wharf" else "d4be9c")
+					for k in 6:
+						var xx=x+(k-2.5)*w/6
+						b(xx,y,front,2.17,2.22,.24,"d8c9ac" if style!="wharf" else "7897ae")
+						b(xx,y,front,1.94,2.02,.32,"efbf81" if rng.randf()<.18 else "304155")
+						b(xx,y,front,.083,2.07,.36,"9da7aa")
 				for i in [-1,1]:
 					if j in [0,cols-1,cols/2-1,cols/2+1]:
-						for k in 4: b(x+i*w/2,y,cz+(k-1.5)*depth/4,.15,1.85,2,"36445a")
-			b(x,1.29,front,1.65,2.58,.55,"1e393a")
-			b(x+.46,1.23,front,.12,.14,.67,"ffa637")
+						b(x+i*w*.5,y+1.34,cz,.3,.17,depth,"aa9683")
+						for k in 5:
+							var zz=cz+(k-2)*depth/5
+							b(x+i*w*.5,y,zz,.15,1.91,1.86,"36445a")
+							b(x+i*w*.5,y-.97,zz,.38,.15,2.13,"d2b697")
+							b(x+i*w*.5,y,zz,.19,1.93,.09,"baa58b")
+			if floors<5:
+				for k in 3:
+					var px=x+w*.33+k*.49
+					b(px,h+3.49,cz,.34,.55,.34,"b97047")
+					b(px,h+3.79,cz,.4,.13,.4,"703938")
+				for k in 5: b(x,h+.12+k*.47,front-s*(.18+k*1.51),w,.116,.28,"626572")
+			else:
+				b(x,h+.73,cz,4,1.57,4,"485468")
+				b(x+1.1,h+2.76,cz,.08,4,.09,"272935")
 			batch=coarse
 	for i in (26 if park else 8):
 		var p=mid+Vector2(rng.randf_range(-1,1),rng.randf_range(-1,1))*(size*.5-Vector2(18,18))
@@ -225,18 +266,16 @@ func rooms():
 	b(0,.035,650,6,.04,5,"984537")
 	for i in [-1,1]:
 		b(i*2.7,.065,650,.16,.02,4.6,"f1bf72")
-		b(i*4.3,2.45,643.2,4,3,.2,"577f91")
-		for k in range(-1,2): b(i*4.3+k,2.45,643.35,.11,3,.18,"ede3c8")
-		b(i*4.3,2.45,643.37,4,.12,.2,"ede3c8")
-	b(-5,.53,649,2,1,5,"326564")
-	b(-6,1,649,.52,1.55,5,"27494e")
-	for i in range(-1,2): b(-5,.98,649+1.61*i,1.5,.35,1.52,"468380")
-	b(5,.52,649,2,1,5,"6f4531")
-	b(5,1.1,649,2.2,.2,5.2,"e9cfa2")
-	b(5.8,2.25,649,.22,2,3,"202333")
-	for i in range(-5,6,2):
-		b(i,4.25,646,.8,.28,.8,"ffe2a0")
-		b(i,4.65,646,.04,.65,.04,"383035")
+	piece("bedsit",self,finish("ffffff"),indoor,48)
+	solid(Vector3(-4.86,.72,649),Vector3(1.93,1.46,4.89))
+	solid(Vector3(4.73,.62,649),Vector3(1.86,1.25,5.24))
+	solid(Vector3(5.19,2.23,649),Vector3(.24,1.84,3.14))
+	var light=OmniLight3D.new()
+	light.position=Vector3(-5.74,2.42,645.68)
+	light.omni_range=6
+	light.light_color=Color("ffac5e")
+	light.light_energy=1.67
+	add_child(light)
 	for i in range(-15,16,5):
 		b(i,.48,734,3,.96,4,"3b5568")
 		for k in range(9): b(i-2+k*.5,2,731,.08,4,.09,"2b3342")

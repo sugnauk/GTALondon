@@ -15,6 +15,7 @@ func run():
 	await physics_frame
 	g.set_physics_process(false)
 	check(g.room=="Home" and g.s.money==500,"new resident")
+	visual_tests(g)
 	g.use()
 	check(g.room=="" and g.pos().distance_to(g.db.sites.Home)<3,"exit apartment")
 	var c=g.st.near_car()
@@ -151,3 +152,39 @@ func run():
 	g.queue_free()
 	await process_frame
 	quit(failures)
+
+func visual_tests(g):
+	var city=g.city
+	var assets=["terrace","estate","works","stucco","wharf","arcade","mansion","shutter","bedsit","face","anorak","bomber","denim","sleeve","trousers","crop","curls","braids","rim"]
+	for spec in city.BODIES.values(): assets.append(spec[0])
+	var unique={}
+	for id in assets:
+		var node=city.piece(id,city,city.finish("fffefe"))
+		unique[node.mesh]=true
+		var arrays=node.mesh.surface_get_arrays(0)
+		check(arrays[Mesh.ARRAY_COLOR]!=null and arrays[Mesh.ARRAY_TEX_UV]!=null and node.mesh.get_aabb().size.length()>0,id+" vertex colours, dye channels and bounds")
+		node.free()
+	check(unique.size()==30,"30 distinct Blender meshes")
+	var original=g.s.money
+	g.ui.open("Dealers")
+	for i in g.db.cars.size():
+		g.ui.cursor=i
+		g.ui.preview()
+		var car=g.ui.viewer.specimen
+		var pivots=car.get_node("Axles")
+		city.roll(car,.21,.6)
+		var front=pivots.get_child(0)
+		var rear=pivots.get_child(-1)
+		check(pivots.get_child_count()==(2 if g.db.cars[i][1]=="Bike" else 4) and abs(front.rotation.y)>.1 and is_zero_approx(rear.rotation.y) and abs(rear.get_child(0).rotation.x)>.1,g.db.cars[i][0]+" steering and wheel travel")
+	g.ui.open("Wardrobe")
+	var look=g.s.look.duplicate()
+	g.ui.cursor=5
+	g.ui.preview()
+	check(look==g.s.look and g.s.money==original and g.ui.viewer.specimen.has_node("bomber"),"wardrobe previews do not mutate five-field saves")
+	g.ui.run()
+	check(g.s.money==original-20 and g.p.avatar.has_node("bomber") and g.s.look.size()==6,"wardrobe purchase equips preview")
+	g.s.money=original
+	g.s.look=look
+	g.p.redress()
+	g.ui.close()
+	check(g.ui.viewer==null,"dispose preview when closed")

@@ -29,6 +29,7 @@ func tick(dt):
 	var prev=ghost.position
 	ghost.position=ghost.position.move_toward(dest,minf(speed,8*start_time)*dt)
 	progress+=prev.distance_to(ghost.position)
+	g.city.roll(ghost,prev.distance_to(ghost.position))
 	if ghost.position.distance_to(dest)<.3: path.pop_front()
 func reset():
 	if ghost: ghost.queue_free()

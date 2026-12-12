@@ -58,118 +58,163 @@ func sign3(parent,title,pos,angle=0.0,s=0.012):
 	parent.add_child(l)
 	return l
 
-func person(coat,look=[0,0,0,0,0]):
-	var n=Node3D.new()
-	var skin=["c78c66","7c4931","e6b692"][int(look[0])%3]
-	var hair=["27212b","794732","d7ae6b"][int(look[1])%3]
-	b(0,1.49,0,.35,.4,.34,skin)
-	b(0,1.67,.01,.39,.13+look[1]*.03,.39,hair)
-	b(0,1.54,.15,.38,.22,.1,hair)
-	b(0,1.11,0,.46,.52,.29,coat)
-	b(0,1.31,.13,.52,.2,.31,coat)
+const PALETTE=preload("res://art/detail/palette.gdshader")
+var meshes={}
+var dyes={}
+func finish(colour,skin="ffffff",hair="ffffff",trim="ffffff",tint=false,gloss=false):
+	var key=[colour,skin,hair,trim,tint,gloss]
+	if not dyes.has(key):
+		var mat=ShaderMaterial.new()
+		mat.shader=PALETTE
+		mat.set_shader_parameter("dye",Color(colour))
+		mat.set_shader_parameter("complexion",Color(skin))
+		mat.set_shader_parameter("hair",Color(hair))
+		mat.set_shader_parameter("accent",Color(trim))
+		mat.set_shader_parameter("window_light",.36 if tint else 1.0)
+		mat.set_shader_parameter("finish",.29 if gloss else .81)
+		dyes[key]=mat
+	return dyes[key]
 
-	b(0,.84,0,.45,.15,.3,"232536")
-	b(0,1.08,-.16,.025,.45,.018,"ced5cb")
+func piece(id,parent,mat,pos=Vector3.ZERO,dist=0):
+	if not meshes.has(id):
+		var source=load("res://art/detail/"+id+".glb").instantiate()
+		meshes[id]=source.find_child("*",true,false).mesh
+		source.free()
+	var item=MeshInstance3D.new()
+	item.mesh=meshes[id]
+	item.name=id
+	item.material_override=mat
+	item.position=pos
+	item.visibility_range_end=dist
+	parent.add_child(item)
+	return item
+
+func person(coat,look=[]):
+	var n=Node3D.new()
+	var player=not look.is_empty()
+	if not player:
+		look=[randi()%3,randi()%3,randi()%3,randi()%8==0,randi()%9==0,randi()%3]
+	var skin=["c78c66","7c4931","e6b692"][int(look[0])%3]
+	var hair=["27212b","754635","d8a866"][int(look[1])%3]
+	var shoe=["f7dfb6","df5633","191c29"][int(look[2])%3]
+	var mat=finish(coat,skin,hair,shoe)
+	var limit=0 if player else 39
+	var torso=["anorak","bomber","denim"][int(look[5])%3 if look.size()>5 else 0]
+	piece(torso,n,mat,Vector3.ZERO,limit)
 	for i in [-1,1]:
-		b(i*.092,1.51,-.174,.045,.04,.025,"23202a")
-		if look[3]: b(i*.1,1.52,-.2,.18,.085,.04,"27243c")
-	if look[4]: b(0,1.28,-.18,.23,.045,.04,"f9c445")
-	flush(n)
-	for i in [-1,1]:
-		var leg=Node3D.new()
-		n.add_child(leg)
-		leg.position=Vector3(.123*i,.79,0)
-		b(0,-.36,0,.21,.68,.235,"29304a")
-		b(0,-.7,-.03,.23,.16,.32,["f7dfb6","df5633","141724"][int(look[2])%3])
-		flush(leg)
-		var arm=Node3D.new()
-		n.add_child(arm)
-		arm.position=Vector3(i*.32,1.32,0)
-		b(0,-.235,0,.17,.5,.23,coat)
-		b(0,-.54,0,.15,.16,.19,skin)
-		flush(arm)
-	model("puffer",n,Vector3.ZERO,coat)
+		piece("trousers",n,mat,Vector3(.111*i,.807,0),limit)
+		piece("sleeve",n,mat,Vector3(i*.307,1.317,0),limit)
+	piece("face",n,mat,Vector3.ZERO,limit)
+	piece(["crop","curls","braids"][int(look[1])%3],n,mat,Vector3.ZERO,limit)
+	if look[3]:
+		for i in [-1,1]:
+			b(i*.084,1.564,-.196,.133,.069,.027,"131e2f")
+			b(i*.084,1.58,-.214,.101,.01,.016,"617e95")
+			b(i*.156,1.58,-.106,.019,.018,.18,"1a2134")
+		b(0,1.572,-.19,.049,.013,.019,"eba85d")
+	if look[4]:
+		for i in range(-4,5): b(i*.029,1.197+abs(i)*.034,-.208,.033,.039,.023,"ffcf5a")
+		b(0,1.162,-.216,.048,.06,.024,"fbc750")
+	flush(n,limit)
+	if not player:
+		b(0,1.13,0,.56,.62,.3,coat)
+		b(0,1.564,0,.32,.35,.32,skin)
+		b(0,1.726,0,.34,.127,.34,hair)
+		for i in [-1,1]: b(i*.118,.41,0,.197,.82,.232,"283042")
+		flush(n,100)
+		n.get_child(-1).visibility_range_begin=limit
 	shadow(n,.64,.5)
 	return n
 
 func animate(n,t,amount,hit=0.0):
 	for i in 4:
 		n.get_child(i+1).rotation.x=hit if i==3 and hit>0 else sin(t)*amount*[1,-1,-1,1][i]
+	n.get_child(0).position.y=abs(sin(t))*.023*amount
+	for i in [5,6]:
+		n.get_child(i).position.y=n.get_child(0).position.y
+		n.get_child(i).rotation.y=sin(t)*amount*.086
 
+# Model, half-width, half-length, belt height, driver-side hinge, roof.
+const BODIES={
+	"Hatch":["mini",.89,1.8,.98,-.94,1.51],
+	"Saloon":["executive",.94,2.24,.98,-1.06,1.48],
+	"SUV":["utility",1.01,2.33,.98,-1.04,1.81],
+	"Sport":["roadster",.96,2.14,.844,-.88,1.26],
+	"Super":["hyper",1.01,2.24,.844,-1.25,1.17],
+	"Classic":["vintage",.92,2.18,.98,-.58,1.46],
+	"Taxi":["hackney",.96,2.23,.98,-.92,1.85],
+	"Van":["courier",1.02,2.72,1.04,-1.84,2.37],
+	"Lorry":["haul",1.12,3.28,1.04,-3,2.78],
+	"Bus":["meridian",1.12,3.72,1.04,-3.52,3.95],
+	"Bike":["moto",.24,1.05,.84,0,1.14]}
 func vehicle(info,mods={}):
 	var n=Node3D.new()
 	var kind=info[1]
+	var body=BODIES.get(kind,BODIES.Van if kind=="Ambulance" else BODIES.Saloon)
 	var c=mods.get("Paint",info[6])
-	var tall=kind in ["Van","Lorry","Bus","Ambulance"]
+	var w=body[1]
+	var d=body[2]
+	var belt=body[3]
+	var h=body[5]
 	var bike=kind=="Bike"
-	var glass="101623" if mods.has("Tint") else "344962"
-	var h=3.75 if kind=="Bus" else (2.44 if tall else (1.7 if kind in ["Taxi","SUV"] else 1.4))
-	var d=3.7 if kind=="Bus" else (2.8 if tall else (1.73 if kind=="Hatch" else 2.11))
-	var w=1.04 if tall else .92
-	if bike:
-		w=.3
-		d=1.05
-		b(0,.63,0,.48,.53,1.42,c)
-		b(0,.95,-.6,.8,.1,.13,"15182a")
-		b(0,.89,.17,.49,.1,.75,"282131")
-	else:
-		b(0,.41,0,w*1.98,.37,d*1.97,"222534")
-		if tall:
-			b(0,.68,0,w*2,.54,d*2,c)
-			b(0,.94,0,w*1.93,.13,d*1.93,c)
-		else:
-			var shell="saloon"
-			if kind in ["Taxi","SUV"]: shell="cab"
-			if kind in ["Sport","Super"]: shell="coupe"
-			if kind=="Hatch": shell="hatch"
-			var shell_node=model(shell,n,Vector3.ZERO,c)
-			shell_node.scale=Vector3(w,1,d)
-			h={"cab":1.79,"coupe":1.31,"saloon":1.48,"hatch":1.54}[shell]
-		model("grille",n,Vector3(0,0,-d))
-		var cabin=d*(.96 if tall else (.67 if kind in ["Hatch","Taxi","SUV"] else .535))
-		var offset=0 if tall else (.32 if kind in ["Hatch","Taxi","SUV"] else .2)
-		b(0,(h+.95)/2,offset,w*1.83,h-.95,cabin*2,glass)
-		if tall: b(0,h,offset,w*1.88,.13,cabin*2,c)
-		b(0,.67,-d,.84,.27,.04,"232637")
-		if kind=="Bus":
-			model("deck",n,Vector3(0,0,d))
-			b(0,2.32,0,2,.49,2*d,c)
-			b(0,3.51,-d,.95,.33,.08,"1d2132")
-			sign3(n,"12   BANK",Vector3(0,3.51,-d-.05),PI,.004)
-		elif tall: b(0,1.56,.64,2,1.72,d*1.48,c)
-		for i in [-1,1]:
-			for j in range(7 if tall else 0):
-				b(i*w*.91,(h+.96)/2,offset-cabin+2*cabin*j/(6 if tall else 2),.11,h-.94,.105,c)
-			b(i*(w+.08),1.03,-.7,.23,.12,.18,c)
-			for j in [-1,1]:
-				b(i*w*.95,.53,j*d*.63,.18,.53,.85,"191e2a")
-			if kind in ["Police","Ambulance"]:
-				for j in 6: b(i*(w+.01),.73,-1.25+j*.5,.04,.29,.5,["d3ec40","2674dc"][j%2])
-		if kind=="Taxi": b(0,h+.17,0,.63,.25,.28,"ffc331")
-		if mods.has("Kit"): b(0,1.15,d-.2,2.06,.15,.4,c)
-		if mods.has("Exhaust"): b(-.65,.31,d,.35,.2,.3,"cdd2de")
-		if mods.has("Trim"): b(0,1.07,offset+cabin,.98,.1,.06,"e9bc61")
-		b(0,.57,d,.57,.15,.05,"ffbf29")
-		sign3(n,mods.get("Plate","LS26 BSM"),Vector3(0,.57,d+.032),0,.0022)
-		part(n,"Door",Vector3(w,.75,-.3),Vector3(.06,.5,1.1),c)
+	var rim="e5b54a" if mods.has("Wheels") else "aebac4"
+	var mat=finish(c,"ffffff","ffffff",rim,mods.has("Tint"),true)
+	piece(body[0],n,mat,Vector3.ZERO,68)
+	# All cars have a cheap outer shell beyond readable detail range.
+	b(0,.62,0,w*2,.82,d*2,c)
+	b(0,(h+.95)/2,.12,w*1.82,h-.95,d*1.39,"24374a")
+	b(0,h,.12,w*1.9,.13,d*1.4,c)
+	for i in [-1,1]: b(0,.344,i*d*.64,2*w+.06,.62,.63,"151827")
+	flush(n,178)
+	n.get_child(-1).visibility_range_begin=68
+	var axles=Node3D.new()
+	axles.name="Axles"
+	n.add_child(axles)
 	for i in [-1,1]:
-		for j in ([0] if bike else [-1,1]):
-			var x=j*w*.91
-			var z=i*d*.64
-			for a in 3:
-				b(x,.355,z,.28,.72-a*.12,.36+a*.17,"151721")
-			b(x,.355,z,.3,.38,.38,"ecb34e" if mods.has("Wheels") else "9faabb")
-			b(x,.355,z,.32,.17,.17,"454452")
-		b(i*w*.73,.77,-d,.36,.17,.06,"fff4cb")
-		b(i*w*.75,.79,d,.33,.18,.05,"ab2631")
-		part(n,"Blink"+str(i),Vector3(i*w*.92,.82,d+.03),Vector3(.14,.12,.04),"ffde91").hide()
-	flush(n)
+		for s in ([1] if bike else [-1,1]):
+			var pivot=Node3D.new()
+			axles.add_child(pivot)
+			pivot.position=Vector3(0 if bike else s*(w-.063),.365,i*(.697 if bike else d*.64))
+			var wheel=piece("rim",pivot,mat,Vector3.ZERO,68)
+			wheel.scale.x=s*(.69 if bike else 1.0)
+			if bike:
+				var second=piece("rim",pivot,mat,Vector3.ZERO,68)
+				second.scale.x=-.69
+		part(n,"Blink"+str(i),Vector3(i*w*.89,belt-.27,d+.073),Vector3(.095,.077,.043),"ffde91").hide()
+	if not bike:
+		var hinge=Node3D.new()
+		hinge.name="Door"
+		hinge.position=Vector3(w,.002,body[4])
+		n.add_child(hinge)
+		b(.006,.628,.531,.028,.347,1.041,c)
+		b(.031,belt-.21,.856,.045,.052,.196,"222835")
+		b(.019,.486,.531,.038,.042,1.044,Color(c).darkened(.19))
+		flush(hinge,55)
+		if kind in ["Police","Ambulance"]:
+			for i in [-1,1]:
+				for j in range(7): b(i*(w+.063),.714,-1.24+j*.41,.033,.268,.41,["daed4a","256fcd"][j%2])
+		if kind=="Taxi": sign3(n,"TAXI",Vector3(0,2.035,.302),PI,.0027)
+		if kind=="Bus":
+			sign3(n,"12   BANK",Vector3(0,3.71,-d-.124),PI,.0057)
+			sign3(n,"12",Vector3(0,2.41,d+.094),0,.007)
+	if mods.has("Kit"): b(0,belt+.27,d-.2,2*w+.19,.116,.29,c)
+	if mods.has("Exhaust"): b(-w*.61,.252,d+.08,.26,.135,.21,"d2d9da")
+	if mods.has("Trim"): b(0,belt-.09,d+.042,w*1.24,.042,.04,"e9bc61")
+	var plate_y=.637 if not bike else .688
+	var plate_z=d+.084 if not bike else .81
+	b(0,plate_y,plate_z,.53,.141,.049,"ffd039")
+	sign3(n,mods.get("Plate","LS26 BSM"),Vector3(0,plate_y,plate_z+.032),0,.00215)
+	flush(n,68)
 	shadow(n,w*2.12,d*1.96)
-	part(n,"Stop",Vector3(0,.93,d+.02),Vector3(w,.065,.05),"ff353d").hide()
-	part(n,"Dent",Vector3(.15,.97,-d*.87),Vector3(w,.17,.42),"3e383d").hide()
-	if kind=="Police":
-		part(n,"Blue",Vector3(0,h+.12,0),Vector3(1,.17,.3),"68ddff")
+	part(n,"Stop",Vector3(0,belt-.052,d+.082),Vector3(w*.85,.061,.05),"ff353d").hide()
+	part(n,"Dent",Vector3(.15,belt,-d*.87),Vector3(w,.17,.42),"3e383d").hide()
+	if kind=="Police": part(n,"Blue",Vector3(0,h+.171,0),Vector3(1,.17,.3),"68ddff")
 	return n
+
+func roll(n,travel,steering=0.0):
+	for pivot in n.get_node("Axles").get_children():
+		if pivot.position.z<0: pivot.rotation.y=-steering*.48
+		for wheel in pivot.get_children(): wheel.rotation.x-=travel/.36
 
 var models={
 	"cab":preload("res://art/models/cab.glb"),

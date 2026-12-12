@@ -173,6 +173,7 @@ func drive(dt,x,gas):
 		g.say("Recovered from the Thames")
 	if look_time<0: yaw=lerp_angle(yaw,rotation.y,dt*5)
 	var n=car.node
+	g.city.roll(n,speed*dt,steer)
 	n.position=position
 	n.rotation=Vector3(clampf((speed-old)*.12,-.09,.09),rotation.y,-steer*speed*(.002 if mods.has("Suspension") else .005))
 	n.position.y+=sin(g.clock*14)*minf(.022,abs(speed)*.001)
@@ -182,7 +183,10 @@ func drive(dt,x,gas):
 	door=maxf(0,door-dt)
 	if n.has_node("Door"): n.get_node("Door").rotation.y=door*2
 	for i in [-1,1]: n.get_node("Blink"+str(i)).visible=steer*i>.6 and sin(g.clock*11)>0
-	avatar.position.y=.41
+	avatar.position.y=.143
+	avatar.rotation=Vector3(-.16,0,0)
+	g.city.animate(avatar,0,0)
+	for i in [2,4]: avatar.get_child(i).rotation.x=1.13
 	lamp.position=position-transform.basis.z*1.8+Vector3.UP
 	lamp.rotation=Vector3(-.19,rotation.y,0)
 

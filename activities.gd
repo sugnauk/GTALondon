@@ -86,8 +86,7 @@ func decorate(id):
 		c.b(3,.73,654,3.04,.21,3.42,"f3dec1")
 		c.b(3,.94,653.94,3.07,.22,2.36,"51677d")
 		c.b(3,.95,655.4,2.45,.21,.49,"fdf2d5")
-		c.b(-4,1.12,644,.62,2.2,.58,"654534")
-		c.b(-4,2.2,644,1.56,1.34,1.3,"3b7760")
+
 	c.flush(decor)
 func fall(a):
 	# Limited joint ragdoll with independent limbs and passive collision.

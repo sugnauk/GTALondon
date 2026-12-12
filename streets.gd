@@ -118,6 +118,7 @@ func tick(dt):
 			if g.law.level>1 and dist<18 and c.id!=11: stop=true
 			c.speed=move_toward(c.speed,0 if stop else (17 if c.status=="event" else (12 if c.id==11 else 8)),dt*12)
 			n.get_node("Stop").visible=stop
+			g.city.roll(n,c.speed*dt)
 			n.position=g.v3(q.move_toward(end,dt*c.speed))
 			n.rotation.y=lerp_angle(n.rotation.y,atan2(-dir.x,-dir.y),minf(1,dt*7))
 			if left<.4: c.route.append(c.route.pop_front())

@@ -1,5 +1,23 @@
 extends Node2D
 var g
+var viewer
+var shown=""
+func preview():
+	var active=page in ["Dealers","Wardrobe"] or (page=="Workshop" and g.p.car!=null)
+	if not active:
+		if viewer:
+			viewer.queue_free()
+			viewer=null
+		shown=""
+		return
+	var key=page+str(cursor)+str(g.s.look)+g.s.coat
+	if page=="Workshop": key+=str(g.p.car.mods)
+	if shown==key: return
+	if not viewer:
+		viewer=preload("res://showroom.gd").new()
+		add_child(viewer)
+	shown=key
+	viewer.inspect(g,page,cursor,rows[cursor][0])
 var page=""
 var cursor=0
 var rows=[]
@@ -23,6 +41,7 @@ func open(id):
 	queue_redraw()
 func close():
 	page=""
+	preview()
 	queue_redraw()
 func add(title,action="",id=null): rows.append([title,action,id])
 func populate():
@@ -117,7 +136,7 @@ func populate():
 			add("Armour %d   /   Ammo %d + %d"%[s.armour,s.clip,s.ammo])
 			for id in db.gear: add(id+"    "+("Owned" if id in s.items else "£"+str(db.gear[id])),"gear",id)
 		"Wardrobe":
-			for id in ["Appearance","Hair","Shoes","Shades","Chain","Jacket"]: add(id+"   •   next   £20","style",id)
+			for id in ["Appearance","Hair","Shoes","Shades","Chain","Cut","Jacket"]: add(id+"   •   next   £20","style",id)
 		"Statistics":
 			add(g.economy.stage()+"   •   £%d earned"%s.earned)
 			add("Thefts %d   /   Sold %d"%[s.thefts,s.sales])
@@ -142,6 +161,7 @@ func populate():
 			add("Test first contract","accept",db.jobs[0])
 	cursor=clampi(cursor,0,maxi(0,rows.size()-1))
 	offset=clampi(cursor-10,maxi(0,cursor-10),cursor)
+	preview()
 func run():
 	if rows.is_empty(): return
 	var a=rows[cursor]
@@ -201,9 +221,10 @@ func run():
 		"tune": g.economy.tune(id)
 		"style":
 			if g.spend(20,id):
-				var i=["Appearance","Hair","Shoes","Shades","Chain","Jacket"].find(id)
-				if i==5: s.coat=g.economy.colours.pick_random()
-				else: s.look[i]=(int(s.look[i])+1)%(2 if i>=3 else 3)
+				var i=["Appearance","Hair","Shoes","Shades","Chain","Cut","Jacket"].find(id)
+				var change=viewer.next_look(g,i)
+				s.coat=change[0]
+				s.look=change[1]
 				g.p.redress()
 		"fuel": s.fuel_on=not s.fuel_on
 		"shadow":
@@ -250,6 +271,7 @@ func input_event(e,k):
 			move=-1 if e.button_index==4 else 1
 		cursor=wrapi(cursor+move,0,maxi(1,rows.size()))
 		offset=clampi(offset,maxi(0,cursor-10),cursor)
+		preview()
 	queue_redraw()
 func box(x,y,w,h,c):
 	draw_rect(Rect2(x,y,w,h),c)
@@ -366,6 +388,14 @@ func _draw():
 		txt(34,198,"Red   •   Incident or police",17,red)
 		if g.st.event: txt(34,239,g.st.event,17)
 		return
+	if viewer:
+		box(0,0,1280,720,Color("101b29"))
+		draw_texture(viewer.get_texture(),Vector2(24,90))
+		txt(37,48,"THE BIG SMOKE    /    "+page.to_upper(),15,mint)
+		txt(37,80,viewer.title,26,white)
+		txt(378,78,viewer.caption,17,gold,400)
+		txt(37,661,"A / D    Rotate        W / S    Zoom",17,mint)
+		if g.timeout>g.clock: txt(37,692,g.message,16,muted,730)
 	draw_rect(panel,Color("0d1827fc"))
 	draw_rect(panel,mint,false,2)
 	txt(826,59,"‹   "+page.to_upper(),24,mint)

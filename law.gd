@@ -105,6 +105,7 @@ func tick(dt):
 		else: g.city.animate(u.node,g.clock*12,.7)
 		body.velocity=g.v3(dir)*pace if q.distance_to(last)>1.7 else Vector3.ZERO
 		body.move_and_slide()
+		if u.motor: g.city.roll(u.node,body.velocity.length()*dt)
 	if level==5:
 		heli.position=heli.position.move_toward(g.v3(last)+Vector3.UP*26,dt*22)
 		heli.get_node("Rotor").rotate_y(dt*35)
