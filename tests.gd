@@ -17,14 +17,20 @@ func run():
 	check(g.room=="Home" and g.s.money==500,"new resident")
 	g.use()
 	check(g.room=="" and g.pos().distance_to(g.db.sites.Home)<3,"exit apartment")
-	var c=g.st.cars[0]
-	g.p.position=c.node.position
+	var c=g.st.near_car()
+	check(c==g.st.cars[0],"starter car in reach")
 	g.p.enter(c)
 	check(c.status=="stolen" and g.law.level==1,"witness report")
-	for i in 75: g.p.drive(1.0/60,0,1)
-	check(g.p.speed>5 and g.pos().x> -33,"acceleration and movement")
-	g.p.position=g.v3(g.db.sites.Salvage)
-	for i in 550: g.law.tick(1.0/60)
+	# Start on the original kerb. Drive east, brake and wait in the sale zone.
+	for i in 860:
+		var dt=1.0/60
+		g.clock+=dt
+		g.p.drive(dt,0,1 if i<297 else (-1 if g.p.speed>.4 else 0))
+		g.st.tick(dt)
+		g.law.tick(dt)
+		if not g.p.car: break
+		if i==75: check(g.p.speed>5 and g.pos().x> -33,"acceleration and movement")
+	check(g.pos().distance_to(g.db.sites.Salvage)<14 and abs(g.p.speed)<.5,"direct drive and brake at Salvage")
 	check(g.law.level==0 and g.s.escapes==1,"temporary pursuit")
 	g.use()
 	var after=g.s.money

@@ -24,7 +24,7 @@ A tick records a working prototype path. Unticked work includes missing content,
 ## 3. Crime and freedom • §§5, 8–14, 31–32
 
 - [x] Apartment departure, vehicle theft, rotating value bonuses, resale, legal purchase, gang drop, pursuit, escape, fines, impound, confiscation, prison work, early release and escape sequence.
-- [x] Five response levels, visible last-location search behaviour, roadblock and helicopter at high heat. Cleared heat stays cleared. Six independent reputations and local mission rivals.
+- [x] Five response levels, last-known-position search behaviour, roadblock and helicopter at high heat. Cleared heat stays cleared. Six independent reputations and local mission rivals.
 - [x] Shop theft, fictional packages, fights, optional equipment, health, armour, hospital and short playable prison sentences.
 - [ ] Test pursuit difficulty across each district. Improve units stuck behind buildings, road routing, specialised unit tactics, threat reactions, cover, NPC morale, reload animation and prison variety. Add unique faction rewards and territory events.
 - [ ] Test the whole introductory route without debug movement on multiple browsers. Tune pay, reputation, acceleration, stopping distance and escape time from playtest feedback.

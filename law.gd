@@ -89,7 +89,7 @@ func tick(dt):
 		var body=u.body
 		var q=g.flat(body.position)
 		var dist=q.distance_to(p)
-		if dist<(37 if g.p.crouch and not g.p.car else 53+level*8):
+		if dist<(31 if g.p.crouch and not g.p.car else (42 if level==1 else 53+level*8)):
 			var query=PhysicsRayQueryParameters3D.create(body.position+Vector3.UP*1.4,g.p.position+Vector3.UP,1)
 			if body.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 				last=p
